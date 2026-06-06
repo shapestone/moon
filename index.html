@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Lunar Planting Almanac</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600&family=Spectral:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#070b18;--bg-1:#0e1430;--bg-2:#1a2347;
+    --ivory:#f4ecd6;--ivory-dim:#d9d0b8;--shadow-moon:#1c2444;
+    --gold:#e3bf73;--gold-soft:#c9a85e;
+    --sage:#9bb579;--sage-deep:#6f8a4d;--rust:#c98b5e;
+    --text:#e9e3d2;--muted:#8b91ad;
+    --line:rgba(227,191,115,.18);
+    --tab-h:62px;
+    --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%;height:100%}
+  body{
+    font-family:'Spectral',Georgia,serif;color:var(--text);
+    background:
+      radial-gradient(900px 500px at 70% -10%,rgba(227,191,115,.10),transparent 60%),
+      radial-gradient(700px 400px at 10% 110%,rgba(155,181,121,.10),transparent 60%),
+      linear-gradient(160deg,var(--bg-0),var(--bg-1) 55%,var(--bg-2));
+    min-height:100%;overflow-x:hidden;position:relative;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .stars-wrap{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .star-layer{position:absolute;top:0;left:0;width:1px;height:1px;border-radius:50%;background:transparent}
+  .sl-dim{animation:tw1 7s ease-in-out infinite alternate}
+  .sl-med{animation:tw2 4s ease-in-out infinite alternate}
+  .sl-bright{animation:tw3 3s ease-in-out infinite alternate}
+  @keyframes tw1{0%{opacity:.3}100%{opacity:.7}}
+  @keyframes tw2{0%{opacity:.4}50%{opacity:.9}100%{opacity:.5}}
+  @keyframes tw3{0%{opacity:.45}25%{opacity:1}50%{opacity:.55}75%{opacity:.95}100%{opacity:.6}}
+
+  .shooting-star{
+    position:absolute;pointer-events:none;
+    width:0;height:2px;border-radius:1px;
+    background:linear-gradient(to right,transparent 0%,rgba(255,255,240,.15) 20%,rgba(255,255,240,.7) 70%,#fff 100%);
+    box-shadow:0 0 6px 1px rgba(255,255,240,.4);
+    opacity:0;
+    animation:shoot .9s ease-in forwards;
+  }
+  @keyframes shoot{
+    0%{width:0;opacity:0}
+    8%{width:60px;opacity:1}
+    30%{width:120px;opacity:1}
+    100%{width:160px;opacity:0;transform:translateX(220px) translateY(130px)}
+  }
+
+  .tab-bar{
+    position:fixed;bottom:0;left:0;right:0;z-index:100;display:flex;
+    background:rgba(10,14,30,.92);
+    backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+    border-top:1px solid rgba(227,191,115,.12);
+    padding-bottom:var(--safe-b);
+  }
+  .tab{
+    flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+    padding:10px 4px 8px;cursor:pointer;
+    color:var(--muted);transition:.2s;-webkit-user-select:none;user-select:none;
+    border:none;background:none;font-family:'Spectral',serif;
+  }
+  .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .tab span{font-size:.62rem;letter-spacing:.12em;text-transform:uppercase}
+  .tab.active{color:var(--gold)}
+  .tab.active svg{fill:var(--gold);fill-opacity:.15}
+
+  .page-wrap{
+    position:relative;z-index:1;max-width:600px;margin:0 auto;
+    padding:env(safe-area-inset-top,20px) 18px calc(var(--tab-h) + var(--safe-b) + 22px);
+  }
+  .page{display:none;animation:fadeUp .35s ease both}
+  .page.active{display:block}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+  .page-title{
+    font-family:'Fraunces',serif;font-weight:300;font-size:1.6rem;
+    text-align:center;margin:18px 0 20px;
+  }
+  .page-title em{font-style:italic;color:var(--gold)}
+  .card{
+    padding:24px 22px;border:1px solid var(--line);border-radius:16px;
+    background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));
+    margin-bottom:16px;
+  }
+
+  .moon-stage{position:relative;width:180px;height:180px;margin:0 auto 18px;display:grid;place-items:center}
+  .moon-glow{
+    position:absolute;inset:-18px;border-radius:50%;
+    background:radial-gradient(circle,rgba(244,236,214,.32),transparent 65%);filter:blur(8px);
+  }
+  .moon-stage img{position:relative;filter:drop-shadow(0 0 14px rgba(244,236,214,.22))}
+  .phase-name{
+    font-family:'Fraunces',serif;font-weight:400;font-size:1.8rem;
+    text-align:center;line-height:1.1;margin-bottom:4px;
+  }
+  .today-date{text-align:center;color:var(--muted);font-size:.92rem;letter-spacing:.03em;margin-bottom:22px}
+  .stat-row{display:flex;justify-content:center;gap:28px;flex-wrap:wrap;margin-bottom:22px}
+  .stat .v{font-family:'Fraunces',serif;font-size:1.45rem;color:var(--gold);line-height:1;text-align:center}
+  .stat .l{font-size:.68rem;text-transform:uppercase;letter-spacing:.16em;color:var(--muted);margin-top:6px;text-align:center}
+  .verdict{
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    padding:10px 18px;border-radius:999px;font-size:.92rem;letter-spacing:.02em;
+    width:fit-content;margin:0 auto 18px;
+  }
+  .verdict .dot{width:9px;height:9px;border-radius:50%}
+  .verdict.good{background:rgba(155,181,121,.14);color:var(--sage);border:1px solid rgba(155,181,121,.3)}
+  .verdict.good .dot{background:var(--sage)}
+  .verdict.rest{background:rgba(201,139,94,.13);color:var(--rust);border:1px solid rgba(201,139,94,.3)}
+  .verdict.rest .dot{background:var(--rust)}
+  .quick-tip{text-align:center;font-size:.9rem;line-height:1.55;color:var(--ivory-dim);padding:0 10px;margin-bottom:6px}
+  .quick-tip b{color:var(--gold);font-weight:500}
+
+  /* Zone card */
+  .zone-card{
+    margin:20px 0 16px;padding:20px 22px;border:1px solid var(--line);border-radius:16px;
+    background:linear-gradient(180deg,rgba(155,181,121,.06),rgba(255,255,255,.01));
+  }
+  .zone-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+  .zone-badge{
+    font-family:'Fraunces',serif;font-size:1.3rem;font-weight:500;color:var(--sage);
+    display:flex;align-items:center;gap:10px;
+  }
+  .zone-badge .zb{
+    display:inline-flex;align-items:center;justify-content:center;
+    background:rgba(155,181,121,.18);border:1px solid rgba(155,181,121,.35);
+    padding:4px 12px;border-radius:8px;font-size:.82rem;letter-spacing:.08em;
+  }
+  .zone-select{
+    font-family:'Spectral',serif;font-size:.82rem;
+    color:var(--text);background:rgba(255,255,255,.06);
+    border:1px solid var(--line);border-radius:10px;
+    padding:7px 28px 7px 12px;cursor:pointer;
+    -webkit-appearance:none;appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238b91ad' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 10px center;
+  }
+  .zone-select option{background:#1a2347;color:var(--text)}
+  .zone-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .zone-stat{
+    padding:12px 14px;border-radius:10px;background:rgba(255,255,255,.03);
+    border:1px solid rgba(255,255,255,.06);
+  }
+  .zone-stat .zs-label{font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+  .zone-stat .zs-val{font-family:'Fraunces',serif;font-size:1.05rem;color:var(--ivory)}
+  .zone-stat .zs-sub{font-size:.72rem;color:var(--muted);margin-top:3px}
+  .zone-status{
+    text-align:center;padding:10px 14px;border-radius:10px;font-size:.88rem;line-height:1.4;
+  }
+  .zone-status.growing{background:rgba(155,181,121,.12);color:var(--sage);border:1px solid rgba(155,181,121,.25)}
+  .zone-status.dormant{background:rgba(201,139,94,.10);color:var(--rust);border:1px solid rgba(201,139,94,.25)}
+
+  .panel-head{display:flex;align-items:baseline;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+  .panel-head h2{font-family:'Fraunces',serif;font-weight:400;font-size:1.3rem}
+  .quarter-tag{
+    font-size:.65rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);
+    border:1px solid var(--line);padding:3px 10px;border-radius:999px;
+  }
+  .lead{font-size:.98rem;line-height:1.6;color:var(--ivory-dim)}
+  .crops{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .crop{font-size:.82rem;padding:5px 12px;border-radius:8px;background:rgba(244,236,214,.06);border:1px solid rgba(244,236,214,.12);color:var(--ivory-dim)}
+  .flower{font-size:.82rem;padding:5px 12px;border-radius:8px;background:rgba(199,158,211,.10);border:1px solid rgba(199,158,211,.20);color:#c9a3d6}
+  .crop-label,.flower-label{font-size:.64rem;letter-spacing:.18em;text-transform:uppercase;margin-bottom:5px}
+  .crop-label{color:var(--sage)}
+  .flower-label{color:#c09ad0;margin-top:12px}
+  .avoid{margin-top:14px;font-size:.88rem;color:var(--muted)}
+  .avoid b{color:var(--rust);font-weight:500}
+
+  .quarter-nav{display:flex;gap:6px;margin-bottom:16px}
+  .quarter-nav button{
+    flex:1;font-family:'Spectral',serif;font-size:.78rem;letter-spacing:.02em;cursor:pointer;
+    color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line);
+    padding:10px 6px;border-radius:12px;transition:.2s;text-align:center;line-height:1.2;
+  }
+  .quarter-nav button:hover{color:var(--text)}
+  .quarter-nav button.active{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:500}
+
+  .keydates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .kd{text-align:center;padding:20px 12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
+  .kd img{display:block;margin:0 auto 12px}
+  .kd .kp{font-family:'Fraunces',serif;font-size:.96rem;margin-bottom:4px}
+  .kd .kdt{font-size:.82rem;color:var(--muted)}
+  .kd .kdays{font-size:.72rem;color:var(--gold);margin-top:6px}
+
+  .controls{display:flex;gap:7px;margin:0 0 14px}
+  .controls button{
+    font-family:'Spectral',serif;font-size:.82rem;letter-spacing:.03em;cursor:pointer;
+    color:var(--muted);background:transparent;border:1px solid var(--line);
+    padding:8px 14px;border-radius:999px;transition:.2s;
+  }
+  .controls button:hover{color:var(--text)}
+  .controls button.active{background:var(--gold);color:#1a1405;border-color:var(--gold)}
+
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .cell{position:relative;padding:12px 6px 13px;border:1px solid var(--line);border-radius:11px;background:rgba(255,255,255,.02);text-align:center}
+  .cell .dow{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .cell .dnum{font-family:'Fraunces',serif;font-size:1rem;margin:1px 0 8px}
+  .cell img{display:block;margin:0 auto 8px}
+  .cell .tag{font-size:.6rem;letter-spacing:.04em;line-height:1.3;color:var(--ivory-dim)}
+  .cell .ti{font-size:.56rem;text-transform:uppercase;letter-spacing:.08em;padding:2px 5px;border-radius:5px;display:inline-block;margin-top:4px}
+  .ti.q1{background:rgba(155,181,121,.16);color:var(--sage)}
+  .ti.q2{background:rgba(227,191,115,.16);color:var(--gold)}
+  .ti.q3{background:rgba(155,181,121,.16);color:var(--sage)}
+  .ti.q4{background:rgba(201,139,94,.14);color:var(--rust)}
+  .cell.today{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  .cell.prime::after{content:"★";position:absolute;top:5px;right:6px;font-size:.5rem;color:var(--gold)}
+  .cell.today .badge{position:absolute;top:5px;left:6px;font-size:.46rem;letter-spacing:.08em;color:var(--gold);font-weight:600}
+
+  footer.mobile-footer{text-align:center;color:var(--muted);font-size:.76rem;line-height:1.6;margin-top:28px;padding:0 8px}
+
+  @media(min-width:500px){.grid{grid-template-columns:repeat(5,1fr)}}
+  @media(min-width:650px){.grid{grid-template-columns:repeat(7,1fr)}.keydates{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<div class="stars-wrap">
+  <div class="star-layer sl-dim" id="sl1"></div>
+  <div class="star-layer sl-med" id="sl2"></div>
+  <div class="star-layer sl-bright" id="sl3"></div>
+</div>
+<div class="page-wrap">
+
+  <div class="page active" id="page-today">
+    <div class="page-title">Lunar <em>Almanac</em></div>
+    <div class="moon-stage">
+      <div class="moon-glow"></div>
+      <div id="bigMoon"></div>
+    </div>
+    <div class="phase-name" id="phaseName">—</div>
+    <div class="today-date" id="todayDate">—</div>
+    <div class="stat-row">
+      <div class="stat"><div class="v" id="illum">—</div><div class="l">Illuminated</div></div>
+      <div class="stat"><div class="v" id="age">—</div><div class="l">Moon Age</div></div>
+      <div class="stat"><div class="v" id="quarterNum">—</div><div class="l">Quarter</div></div>
+    </div>
+    <div id="verdict"></div>
+    <div class="quick-tip" id="quickTip"></div>
+
+    <div class="zone-card" id="zoneCard">
+      <div class="zone-header">
+        <div class="zone-badge">
+          <span>Growing Zone</span>
+          <span class="zb" id="zoneBadge">10b</span>
+        </div>
+        <select class="zone-select" id="zoneSelect"></select>
+      </div>
+      <div class="zone-stats">
+        <div class="zone-stat">
+          <div class="zs-label">Last Frost</div>
+          <div class="zs-val" id="zLastFrost">—</div>
+          <div class="zs-sub" id="zLastSub"></div>
+        </div>
+        <div class="zone-stat">
+          <div class="zs-label">First Frost</div>
+          <div class="zs-val" id="zFirstFrost">—</div>
+          <div class="zs-sub" id="zFirstSub"></div>
+        </div>
+      </div>
+      <div class="zone-stats" style="grid-template-columns:1fr;margin-bottom:0">
+        <div class="zone-status" id="zoneStatus"></div>
+      </div>
+    </div>
+
+    <footer class="mobile-footer">
+      Phases computed live from the 29.53-day synodic cycle.<br>
+      Lunar planting is a traditional folk practice — sow with joy.
+    </footer>
+  </div>
+
+  <div class="page" id="page-guide">
+    <div class="page-title">What to <em>Plant</em></div>
+    <div class="quarter-nav" id="quarterNav"></div>
+    <div class="card" id="guideCard">
+      <div class="panel-head">
+        <h2 id="recTitle">—</h2>
+        <span class="quarter-tag" id="recTag">—</span>
+      </div>
+      <p class="lead" id="recLead">—</p>
+      <div id="recCrops"></div>
+      <div class="avoid" id="recAvoid"></div>
+    </div>
+  </div>
+
+  <div class="page" id="page-phases">
+    <div class="page-title">Phases <em>Ahead</em></div>
+    <div class="keydates" id="keyDates"></div>
+    <footer class="mobile-footer" style="margin-top:24px">
+      Dates are approximate (±1 day) based on the mean synodic cycle.
+    </footer>
+  </div>
+
+  <div class="page" id="page-forecast">
+    <div class="page-title">Planting <em>Forecast</em></div>
+    <div class="controls">
+      <button data-days="14" class="active">14 days</button>
+      <button data-days="28">28 days</button>
+    </div>
+    <div class="grid" id="forecast"></div>
+  </div>
+
+</div>
+
+<nav class="tab-bar">
+  <button class="tab active" data-page="today">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c0-3 0-6 0-9s0-6 0-9z"/></svg>
+    <span>Today</span>
+  </button>
+  <button class="tab" data-page="guide">
+    <svg viewBox="0 0 24 24"><path d="M12 22s-6-5.5-8-10a5 5 0 0 1 8-4.5A5 5 0 0 1 20 12c-2 4.5-8 10-8 10z"/><line x1="12" y1="11" x2="12" y2="16"/></svg>
+    <span>Guide</span>
+  </button>
+  <button class="tab" data-page="phases">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="1"/><line x1="12" y1="23" x2="12" y2="21"/><line x1="3" y1="12" x2="1" y2="12"/><line x1="23" y1="12" x2="21" y2="12"/></svg>
+    <span>Phases</span>
+  </button>
+  <button class="tab" data-page="forecast">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/><line x1="3" y1="16" x2="21" y2="16"/></svg>
+    <span>Forecast</span>
+  </button>
+</nav>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---- Starfield generator ----
+  (function(){
+    var W=Math.max(window.innerWidth,420), H=Math.max(window.innerHeight*2.5,2000);
+    function gen(id,count,spread,seed){
+      var s=seed, out=[];
+      for(var i=0;i<count;i++){
+        s=(s*16807)%2147483647; var x=Math.floor((s/2147483647)*W);
+        s=(s*16807)%2147483647; var y=Math.floor((s/2147483647)*H);
+        s=(s*16807)%2147483647; var b=190+Math.floor((s/2147483647)*65);
+        s=(s*16807)%2147483647; var a=(0.45+(s/2147483647)*0.55).toFixed(2);
+        s=(s*16807)%2147483647; var tint=s/2147483647;
+        var r=b,g=b,bl=b;
+        if(tint<0.12){r=Math.min(255,b+40);g=b-5;bl=b-20;}
+        else if(tint<0.22){r=Math.min(255,b+20);g=Math.min(255,b+10);bl=b-10;}
+        else if(tint>0.88){r=b-10;g=b+2;bl=Math.min(255,b+35);}
+        out.push(x+"px "+y+"px 0 "+spread+"px rgba("+r+","+g+","+bl+","+a+")");
+      }
+      document.getElementById(id).style.boxShadow=out.join(",");
+    }
+    gen("sl1",250,0.5,31);
+    gen("sl2",80,1,97);
+    gen("sl3",18,1.5,173);
+
+    // Shooting stars
+    var wrap=document.querySelector(".stars-wrap");
+    function spawnShooter(){
+      var el=document.createElement("div");
+      el.className="shooting-star";
+      // Random position across top of screen
+      var x=Math.random()*W*0.7;
+      var y=Math.random()*window.innerHeight*0.15;
+      // Random angle between 15° and 50°
+      var angle=15+Math.random()*35;
+      // Random duration variation
+      var dur=(0.7+Math.random()*0.6).toFixed(2);
+      el.style.left=x+"px";
+      el.style.top=y+"px";
+      el.style.transform="rotate("+angle+"deg)";
+      el.style.animationDuration=dur+"s";
+      wrap.appendChild(el);
+      // Clean up after animation
+      setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el);},parseFloat(dur)*1000+200);
+      // Schedule next one (8–30 seconds)
+      setTimeout(spawnShooter,8000+Math.random()*22000);
+    }
+    // First one after 4–12 seconds
+    setTimeout(spawnShooter,4000+Math.random()*8000);
+  })();
+
+  var SYNODIC=29.530588853, KNOWN_NEW=Date.UTC(2000,0,6,18,14,0);
+
+  function moonAge(d){var a=(d.getTime()-KNOWN_NEW)/86400000%SYNODIC;return a<0?a+SYNODIC:a;}
+  function phaseFrac(d){return moonAge(d)/SYNODIC;}
+  function illumination(d){return (1-Math.cos(2*Math.PI*phaseFrac(d)))/2;}
+  function phaseNameStr(p){
+    if(p<.0167||p>=.9833)return"New Moon";if(p<.2333)return"Waxing Crescent";
+    if(p<.2667)return"First Quarter";if(p<.4833)return"Waxing Gibbous";
+    if(p<.5167)return"Full Moon";if(p<.7333)return"Waning Gibbous";
+    if(p<.7667)return"Last Quarter";return"Waning Crescent";
+  }
+
+  // ---- Realistic Moon Renderer (Canvas) ----
+  var MARIA=[
+    [-0.38,-0.08,0.26,0.38,-12,0.25],   // Oceanus Procellarum
+    [-0.18,-0.34,0.22,0.19,8,0.28],      // Mare Imbrium
+    [0.10,-0.30,0.14,0.15,0,0.24],       // Mare Serenitatis
+    [0.20,-0.06,0.16,0.12,12,0.22],      // Mare Tranquillitatis
+    [0.48,-0.20,0.10,0.07,18,0.26],      // Mare Crisium
+    [0.28,0.16,0.14,0.11,-8,0.18],       // Mare Fecunditatis
+    [-0.06,0.34,0.17,0.13,5,0.18],       // Mare Nubium
+    [-0.32,0.38,0.09,0.08,14,0.20],      // Mare Humorum
+    [0.04,-0.10,0.07,0.05,22,0.15],      // Mare Vaporum
+    [-0.12,-0.52,0.09,0.06,-10,0.16],    // Mare Frigoris
+    [0.06,-0.48,0.06,0.04,0,0.14],       // Mare Frigoris east
+    [-0.28,-0.14,0.08,0.06,30,0.12],     // Sinus Aestuum
+    [0.38,0.00,0.06,0.05,-5,0.14],       // edge detail
+  ];
+
+  function srand(s){return function(){s=(s*16807+0)%2147483647;return s/2147483647;};}
+
+  function renderMoon(phase,dispR){
+    var dpr=Math.min(window.devicePixelRatio||1,2);
+    var r=Math.round(dispR*dpr), sz=r*2;
+    var c=document.createElement("canvas");
+    c.width=sz; c.height=sz;
+    var g=c.getContext("2d");
+    var cx=r,cy=r,mr=r-2;
+    var big=dispR>50, med=dispR>22;
+
+    g.save();
+    g.beginPath(); g.arc(cx,cy,mr,0,Math.PI*2); g.clip();
+
+    // Base surface gradient (warm highland gray)
+    var bg=g.createRadialGradient(cx*0.82,cy*0.78,mr*0.08,cx,cy,mr);
+    bg.addColorStop(0,"#ddd7c6");
+    bg.addColorStop(0.4,"#ccc5b0");
+    bg.addColorStop(0.8,"#b8b09a");
+    bg.addColorStop(1,"#a8a08a");
+    g.fillStyle=bg; g.fillRect(0,0,sz,sz);
+
+    // Maria (dark basalt plains)
+    MARIA.forEach(function(m){
+      g.save();
+      g.translate(cx+m[0]*mr,cy+m[1]*mr);
+      g.rotate(m[4]*Math.PI/180);
+      g.beginPath();
+      g.ellipse(0,0,m[2]*mr,m[3]*mr,0,0,Math.PI*2);
+      // soft edge via radial gradient
+      if(big){
+        var mg=g.createRadialGradient(0,0,0,0,0,Math.max(m[2],m[3])*mr);
+        mg.addColorStop(0,"rgba(75,68,52,"+m[5]+")");
+        mg.addColorStop(0.7,"rgba(80,72,56,"+(m[5]*0.8)+")");
+        mg.addColorStop(1,"rgba(90,82,66,0)");
+        g.fillStyle=mg;
+      } else {
+        g.fillStyle="rgba(80,72,56,"+m[5]+")";
+      }
+      g.fill();
+      g.restore();
+    });
+
+    // Craters (big moon only)
+    if(big){
+      var rng=srand(42);
+      for(var i=0;i<55;i++){
+        var cx2=(rng()-0.5)*1.7*mr+cx, cy2=(rng()-0.5)*1.7*mr+cy;
+        var dx=cx2-cx,dy=cy2-cy;
+        if(dx*dx+dy*dy>mr*mr*0.88) continue;
+        var cr=rng()*mr*0.035+mr*0.006;
+        var bright=rng();
+        // Rim highlight
+        g.beginPath(); g.arc(cx2-cr*0.3,cy2-cr*0.3,cr*1.4,0,Math.PI*2);
+        g.fillStyle="rgba(210,204,188,"+(0.06+bright*0.1)+")";
+        g.fill();
+        // Shadow inside
+        g.beginPath(); g.arc(cx2+cr*0.15,cy2+cr*0.15,cr,0,Math.PI*2);
+        g.fillStyle="rgba(70,64,50,"+(0.08+bright*0.12)+")";
+        g.fill();
+        // Bright central peak (large craters only)
+        if(cr>mr*0.02 && rng()>0.5){
+          g.beginPath(); g.arc(cx2,cy2,cr*0.3,0,Math.PI*2);
+          g.fillStyle="rgba(220,214,198,0.12)";
+          g.fill();
+        }
+      }
+      // Bright ray craters (Tycho, Copernicus)
+      [[cx-mr*0.12,cy+mr*0.65,mr*0.035],[cx-mr*0.30,cy-mr*0.18,mr*0.028]].forEach(function(rc){
+        g.beginPath(); g.arc(rc[0],rc[1],rc[2],0,Math.PI*2);
+        g.fillStyle="rgba(230,224,208,0.22)"; g.fill();
+        // Rays
+        if(big){
+          for(var a=0;a<6;a++){
+            var ang=a*Math.PI/3+0.2;
+            g.save(); g.translate(rc[0],rc[1]); g.rotate(ang);
+            g.beginPath(); g.moveTo(0,0);
+            g.lineTo(mr*0.15,-mr*0.006); g.lineTo(mr*0.15,mr*0.006); g.closePath();
+            g.fillStyle="rgba(220,214,198,0.06)"; g.fill();
+            g.restore();
+          }
+        }
+      });
+    }
+
+    // Medium detail craters
+    if(!big && med){
+      var rng2=srand(42);
+      for(var j=0;j<12;j++){
+        var cx3=(rng2()-0.5)*1.5*mr+cx, cy3=(rng2()-0.5)*1.5*mr+cy;
+        if((cx3-cx)*(cx3-cx)+(cy3-cy)*(cy3-cy)>mr*mr*0.85) continue;
+        var cr2=rng2()*mr*0.06+mr*0.01;
+        g.beginPath(); g.arc(cx3,cy3,cr2,0,Math.PI*2);
+        g.fillStyle="rgba(70,64,50,"+(0.08+rng2()*0.10)+")"; g.fill();
+      }
+    }
+
+    // Surface noise (pixel-level texture)
+    if(med){
+      var id=g.getImageData(0,0,sz,sz), px=id.data;
+      var ns=7, strength=big?20:8;
+      for(var k=0;k<px.length;k+=4){
+        ns=(ns*16807)%2147483647;
+        var n=((ns/2147483647)-0.5)*strength;
+        px[k]+=n; px[k+1]+=n; px[k+2]+=n;
+      }
+      g.putImageData(id,0,0);
+    }
+
+    // Limb darkening
+    var ld=g.createRadialGradient(cx*0.92,cy*0.88,mr*0.15,cx,cy,mr);
+    ld.addColorStop(0,"rgba(0,0,0,0)");
+    ld.addColorStop(0.75,"rgba(0,0,0,0)");
+    ld.addColorStop(0.92,"rgba(0,0,0,0.08)");
+    ld.addColorStop(1,"rgba(0,0,0,0.22)");
+    g.fillStyle=ld; g.fillRect(0,0,sz,sz);
+
+    // ---- Terminator shadow ----
+    var ang=phase*2*Math.PI, t=mr*Math.cos(ang), wax=phase<0.5;
+    g.globalCompositeOperation="source-atop";
+
+    // Main shadow
+    g.beginPath();
+    if(wax){
+      g.arc(cx,cy,mr+1,-Math.PI/2,Math.PI/2,true);
+      g.ellipse(cx,cy,Math.max(Math.abs(t),0.5),mr+1,0,Math.PI/2,-Math.PI/2,t>=0?false:true);
+    } else {
+      g.arc(cx,cy,mr+1,-Math.PI/2,Math.PI/2,false);
+      g.ellipse(cx,cy,Math.max(Math.abs(t),0.5),mr+1,0,Math.PI/2,-Math.PI/2,t<=0?true:false);
+    }
+    g.closePath();
+    g.fillStyle="rgba(6,8,18,0.95)"; g.fill();
+
+    // Soft penumbra strip along terminator
+    if(med){
+      g.beginPath();
+      if(wax){
+        var off=mr*0.04;
+        g.arc(cx,cy,mr+1,-Math.PI/2,Math.PI/2,true);
+        var tt=Math.abs(t)+off;
+        g.ellipse(cx,cy,Math.max(tt,0.5),mr+1,0,Math.PI/2,-Math.PI/2,t>=0?false:true);
+      } else {
+        var off2=mr*0.04;
+        g.arc(cx,cy,mr+1,-Math.PI/2,Math.PI/2,false);
+        var tt2=Math.abs(t)+off2;
+        g.ellipse(cx,cy,Math.max(tt2,0.5),mr+1,0,Math.PI/2,-Math.PI/2,t<=0?true:false);
+      }
+      g.closePath();
+      g.fillStyle="rgba(6,8,18,0.25)"; g.fill();
+    }
+
+    // Earthshine (faint glow on dark side during crescents)
+    var illumFrac=(1-Math.cos(ang))/2;
+    if(illumFrac<0.25 && med){
+      g.globalCompositeOperation="screen";
+      var esCx=wax?cx-mr*0.3:cx+mr*0.3;
+      var es=g.createRadialGradient(esCx,cy,0,esCx,cy,mr*0.9);
+      var esA=Math.max(0,(0.25-illumFrac)/0.25)*0.06;
+      es.addColorStop(0,"rgba(140,160,200,"+esA+")");
+      es.addColorStop(0.6,"rgba(100,120,160,"+(esA*0.4)+")");
+      es.addColorStop(1,"rgba(60,80,120,0)");
+      g.fillStyle=es; g.fillRect(0,0,sz,sz);
+    }
+
+    g.globalCompositeOperation="source-over";
+    g.restore();
+
+    var d=dispR*2;
+    return '<img src="'+c.toDataURL("image/png")+'" width="'+d+'" height="'+d+'" style="display:block;border-radius:50%;margin:0 auto" alt="Moon">';
+  }
+
+  // ---- Planting data ----
+  var Q=[
+    {id:"q1",roman:"First Quarter",title:"Sow brassicas, leafy greens & annual flowers",
+     lead:"New Moon → First Quarter: rising moonlight favours leaf-and-root growth. This is brassica season — sow the whole cabbage family along with leafy greens and delicate annual flowers.",
+     crops:["Broccoli","Cauliflower","Cabbage","Brussels sprouts","Kale","Kohlrabi","Bok choy","Collard greens","Lettuce","Spinach","Celery","Herbs"],
+     flowers:["Cosmos","Sweet peas","Snapdragons","Pansies","Nasturtiums","Alyssum"],
+     v:"good",vt:"Good planting days",tip:"Sow brassicas, leafy greens, and annual flowers from seed."},
+    {id:"q2",roman:"Second Quarter",title:"Sow tomatoes, peppers, squashes & showy flowers",
+     lead:"First Quarter → Full Moon: the light grows strongest — many gardeners consider these the most fertile days. Favour fruiting crops like tomatoes, peppers, and squashes, plus bold sun-loving flowers.",
+     crops:["Cherry tomatoes","Beefsteak tomatoes","Roma tomatoes","Bell peppers","Jalapeños","Habaneros","Sweet peppers","Zucchini","Butternut squash","Acorn squash","Spaghetti squash","Pumpkins","Beans","Peas","Cucumbers","Melons"],
+     flowers:["Sunflowers","Marigolds","Zinnias","Petunias","Morning glories","Dahlias (seed)"],
+     v:"good",vt:"Prime planting days",tip:"Prime days! Sow tomatoes, peppers, squashes, and bold flowers."},
+    {id:"q3",roman:"Third Quarter",title:"Plant roots, bulbs & perennial flowers",
+     lead:"Full Moon → Last Quarter: energy is drawn downward. Set out root crops, plant bulbs and perennial flowers, transplant shrub roses, and divide mature clumps.",
+     crops:["Carrots","Potatoes","Onions","Garlic","Beets","Radishes","Turnips","Rutabaga"],
+     flowers:["Dahlia tubers","Iris rhizomes","Tulip bulbs","Daffodil bulbs","Lavender","Roses","Peonies","Hostas"],
+     v:"good",vt:"Good planting days",tip:"Plant root crops and set perennial flowers & bulbs."},
+    {id:"q4",roman:"Fourth Quarter",title:"Barren days — no sowing",
+     lead:"Last Quarter → New Moon: these are the barren days. Avoid sowing — turn instead to deadheading, dividing, pruning, and preparing your flower beds and vegetable plots.",
+     crops:["Weed","Harvest","Prune","Mulch","Compost","Prep beds","Control pests"],
+     flowers:["Deadhead blooms","Divide perennials","Prune roses","Plan spring bulbs"],
+     v:"rest",vt:"Barren days",tip:"Barren days — weed, prune, and plan ahead."}
+  ];
+  function quarterOf(p){return p<.25?0:p<.5?1:p<.75?2:3;}
+  var SHORT=["Brassicas · greens","Tomatoes · peppers","Roots · bulbs","Barren days"];
+
+  function nextPhase(target,from){
+    var prev=phaseFrac(from);
+    for(var h=1;h<=24*33;h++){
+      var d=new Date(from.getTime()+h*3600000),cur=phaseFrac(d);
+      var hit=target===0?(cur<prev):(prev<target&&target<=cur);
+      if(!hit&&target!==0&&cur<prev){if(target>prev||target<=cur)hit=true;}
+      if(hit)return d; prev=cur;
+    }return null;
+  }
+
+  var DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var FDAY=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  function longDate(d){return FDAY[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+", "+d.getFullYear();}
+
+  // Tab nav
+  var tabs=document.querySelectorAll('.tab'), pages=document.querySelectorAll('.page');
+  tabs.forEach(function(t){t.addEventListener('click',function(){
+    tabs.forEach(function(x){x.classList.remove('active');});
+    pages.forEach(function(x){x.classList.remove('active');});
+    t.classList.add('active');
+    document.getElementById('page-'+t.getAttribute('data-page')).classList.add('active');
+  });});
+
+  // TODAY
+  var now=new Date(), p=phaseFrac(now), q=quarterOf(p), qd=Q[q];
+  document.getElementById("bigMoon").innerHTML=renderMoon(p,85);
+  document.getElementById("phaseName").textContent=phaseNameStr(p);
+  document.getElementById("todayDate").textContent=longDate(now);
+  document.getElementById("illum").textContent=Math.round(illumination(now)*100)+"%";
+  document.getElementById("age").textContent=moonAge(now).toFixed(1)+"d";
+  document.getElementById("quarterNum").textContent=["1st","2nd","3rd","4th"][q];
+  document.getElementById("verdict").innerHTML='<span class="verdict '+qd.v+'"><span class="dot"></span>'+qd.vt+'</span>';
+  document.getElementById("quickTip").innerHTML='<b>Today:</b> '+qd.tip;
+
+  // ---- GROWING ZONE ----
+  var ZONES={
+    "3a":[5,15,9,10],"3b":[5,8,9,18],"4a":[5,1,9,25],"4b":[4,24,10,3],
+    "5a":[4,15,10,12],"5b":[4,8,10,20],"6a":[4,1,10,28],"6b":[3,25,11,5],
+    "7a":[3,22,11,12],"7b":[3,15,11,20],"8a":[3,10,11,26],"8b":[3,1,12,3],
+    "9a":[2,15,12,8],"9b":[2,8,12,14],"10a":[2,1,12,20],"10b":[1,25,12,28],
+    "11a":[1,10,12,31],"11b":[0,0,0,0],"12a":[0,0,0,0],"12b":[0,0,0,0],
+    "13a":[0,0,0,0],"13b":[0,0,0,0]
+  };
+  var ZONE_KEYS=Object.keys(ZONES);
+  var curZone="10b";
+
+  // Build select
+  var sel=document.getElementById("zoneSelect");
+  ZONE_KEYS.forEach(function(z){
+    var o=document.createElement("option");
+    o.value=z; o.textContent="Zone "+z;
+    if(z===curZone) o.selected=true;
+    sel.appendChild(o);
+  });
+
+  function renderZone(zone){
+    curZone=zone;
+    var z=ZONES[zone];
+    document.getElementById("zoneBadge").textContent=zone;
+    var yr=now.getFullYear();
+    var frostFree=z[0]===0;
+
+    if(frostFree){
+      document.getElementById("zLastFrost").textContent="None";
+      document.getElementById("zLastSub").textContent="Frost-free zone";
+      document.getElementById("zFirstFrost").textContent="None";
+      document.getElementById("zFirstSub").textContent="Frost-free zone";
+      document.getElementById("zoneStatus").className="zone-status growing";
+      document.getElementById("zoneStatus").innerHTML="<b>Year-round growing season</b><br>Zone "+zone+" is frost-free — plant any time the moon quarter is right.";
+      return;
+    }
+
+    var lastFrost=new Date(yr,z[0]-1,z[1]);
+    var firstFrost=new Date(yr,z[2]-1,z[3]);
+    var seasonDays=Math.round((firstFrost-lastFrost)/86400000);
+
+    document.getElementById("zLastFrost").textContent=MON[z[0]-1]+" "+z[1];
+    document.getElementById("zFirstFrost").textContent=MON[z[2]-1]+" "+z[3];
+
+    var today=new Date(yr,now.getMonth(),now.getDate());
+    var daysSinceLast=Math.round((today-lastFrost)/86400000);
+    var daysUntilFirst=Math.round((firstFrost-today)/86400000);
+
+    if(daysSinceLast>=0 && daysUntilFirst>=0){
+      // In growing season
+      document.getElementById("zLastSub").textContent=daysSinceLast+" days ago";
+      document.getElementById("zFirstSub").textContent="in "+daysUntilFirst+" days";
+      document.getElementById("zoneStatus").className="zone-status growing";
+      document.getElementById("zoneStatus").innerHTML=
+        "<b>Growing season</b> — "+seasonDays+" days total<br>"+
+        daysUntilFirst+" days left before first frost.";
+    } else if(daysSinceLast<0){
+      // Before growing season (early in year)
+      var daysUntilLast=Math.abs(daysSinceLast);
+      document.getElementById("zLastSub").textContent="in "+daysUntilLast+" days";
+      document.getElementById("zFirstSub").textContent=seasonDays+"-day season";
+      document.getElementById("zoneStatus").className="zone-status dormant";
+      document.getElementById("zoneStatus").innerHTML=
+        "<b>Pre-season</b> — "+daysUntilLast+" days until last frost<br>"+
+        "Start seeds indoors now for transplanting after "+MON[z[0]-1]+" "+z[1]+".";
+    } else {
+      // After first frost (late in year)
+      var nextLastFrost=new Date(yr+1,z[0]-1,z[1]);
+      var daysUntilNext=Math.round((nextLastFrost-today)/86400000);
+      document.getElementById("zLastSub").textContent="next: "+MON[z[0]-1]+" "+z[1]+", "+(yr+1);
+      document.getElementById("zFirstSub").textContent=Math.abs(daysUntilFirst)+" days ago";
+      document.getElementById("zoneStatus").className="zone-status dormant";
+      document.getElementById("zoneStatus").innerHTML=
+        "<b>Dormant season</b> — frost risk until "+MON[z[0]-1]+" "+z[1]+"<br>"+
+        "Plan, order seeds, and start cold-hardy crops under cover.";
+    }
+  }
+  renderZone(curZone);
+  sel.addEventListener("change",function(){ renderZone(sel.value); });
+
+  // GUIDE
+  function renderGuide(qi){
+    var d=Q[qi];
+    document.getElementById("recTitle").textContent=d.title;
+    document.getElementById("recTag").textContent=d.roman;
+    document.getElementById("recLead").textContent=d.lead;
+    var cl=qi===3?'Garden tasks':'Vegetables & edibles';
+    var fl=qi===3?'Flower care':'Flowers & ornamentals';
+    document.getElementById("recCrops").innerHTML=
+      '<div class="crop-label">'+cl+'</div>'+
+      '<div class="crops" style="margin:0">'+d.crops.map(function(c){return'<span class="crop">'+c+'</span>';}).join("")+'</div>'+
+      (d.flowers?'<div class="flower-label">'+fl+'</div>'+
+      '<div class="crops" style="margin:0">'+d.flowers.map(function(f){return'<span class="flower">'+f+'</span>';}).join("")+'</div>':'');
+    document.getElementById("recAvoid").innerHTML=qi===3
+      ?'<b>Barren days — do not sow.</b> Deadhead, divide, prune, and prepare beds for the next cycle.'
+      :'Best days for sowing flowers and food. Save pruning for the Fourth Quarter.';
+    document.querySelectorAll('.quarter-nav button').forEach(function(b,i){b.classList.toggle('active',i===qi);});
+  }
+  var qnH="";
+  ["New →\nFirst","First →\nFull","Full →\nLast","Last →\nNew"].forEach(function(l,i){
+    qnH+='<button'+(i===q?' class="active"':'')+' data-qi="'+i+'">'+l+'</button>';
+  });
+  document.getElementById("quarterNav").innerHTML=qnH;
+  document.querySelectorAll('.quarter-nav button').forEach(function(b){
+    b.addEventListener('click',function(){renderGuide(parseInt(b.getAttribute('data-qi'),10));});
+  });
+  renderGuide(q);
+
+  // PHASES
+  var tgts=[{t:0,l:"New Moon"},{t:0.25,l:"First Quarter"},{t:0.5,l:"Full Moon"},{t:0.75,l:"Last Quarter"}];
+  document.getElementById("keyDates").innerHTML=tgts.map(function(o){
+    var d=nextPhase(o.t,now), diff=d?Math.ceil((d-now)/86400000):0;
+    return'<div class="kd">'+renderMoon(o.t===0?0.001:o.t,26)+
+      '<div class="kp">'+o.l+'</div>'+
+      '<div class="kdt">'+(d?longDate(d).split(", ").slice(1).join(", "):"—")+'</div>'+
+      '<div class="kdays">'+(d?'in '+diff+' day'+(diff!==1?'s':''):'')+'</div></div>';
+  }).join("");
+
+  // FORECAST (cache mini-moon images for performance)
+  var moonCache={};
+  function cachedMoon(phase,r){
+    var key=Math.round(phase*200)+"|"+r;
+    if(!moonCache[key]) moonCache[key]=renderMoon(phase,r);
+    return moonCache[key];
+  }
+  function renderForecast(n){
+    var html="",mid=new Date(now.getFullYear(),now.getMonth(),now.getDate(),12,0,0);
+    for(var i=0;i<n;i++){
+      var d=new Date(mid.getTime()+i*86400000),fp=phaseFrac(d),fq=quarterOf(fp);
+      var isT=i===0,prime=fq===1;
+      html+='<div class="cell '+(isT?"today":"")+" "+(prime?"prime":"")+'">'+
+        (isT?'<span class="badge">TODAY</span>':'')+
+        '<div class="dow">'+DOW[d.getDay()]+'</div><div class="dnum">'+d.getDate()+'</div>'+
+        cachedMoon(fp,16)+
+        '<div class="tag">'+SHORT[fq]+'</div>'+
+        '<span class="ti '+Q[fq].id+'">'+["Sow","Sow","Plant","Barren"][fq]+'</span></div>';
+    }
+    document.getElementById("forecast").innerHTML=html;
+  }
+  renderForecast(14);
+  document.querySelectorAll('.controls button').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('.controls button').forEach(function(x){x.classList.remove('active');});
+      b.classList.add('active');
+      renderForecast(parseInt(b.getAttribute('data-days'),10));
+    });
+  });
+
+})();
+</script>
+</body>
+</html>
